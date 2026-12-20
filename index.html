@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Libreta de la Tienda</title>
+<meta name="description" content="App de celular para una tienda de barrio o minimarket: fiados con límite y recordatorio por WhatsApp, facturas con foto y pagos a proveedores, gastos, lista de pedido, vencimientos y balance del mes.">
+<meta name="theme-color" content="#14275c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="La Libreta">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--papel:#fff;--fondo:#eef3fb;--tinta:#14275c;--suave:#56658f;--raya:#c9d6ee;--alerta:#b81f38;--mango:#ffc233;--ok:#1b6e3a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--papel:#17203a;--fondo:#0e1528;--tinta:#eaf0ff;--suave:#a5b2d6;--raya:#2d3a5e;--alerta:#ff8696;--ok:#6ee79c;color-scheme:dark}}
+:root[data-theme="dark"]{--papel:#17203a;--fondo:#0e1528;--tinta:#eaf0ff;--suave:#a5b2d6;--raya:#2d3a5e;--alerta:#ff8696;--ok:#6ee79c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:18px/1.4 "Atkinson Hyperlegible",system-ui,-apple-system,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 16px 110px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+h1{font-size:25px;margin:0}h2{font-size:20px;margin:22px 0 8px}
+button,.btn,input{font:inherit;border-radius:10px;min-height:48px}
+button,.btn{border:2px solid var(--tinta);background:var(--papel);color:var(--tinta);font-weight:700;cursor:pointer;padding:6px 12px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+input{width:100%;padding:8px;border:2px solid var(--raya);background:var(--papel);color:var(--tinta)}
+input[type="file"]{padding:8px 6px}
+label{display:block;margin-top:10px}
+form .principal{width:100%;margin-top:14px;background:var(--mango);color:#14275c;border-color:var(--mango)}
+#instalar{min-height:40px;font-size:14px;padding:4px 10px;background:var(--mango);color:#14275c;border-color:var(--mango)}
+#instalar[hidden]{display:none}
+.estado-red{font-size:13px;color:var(--suave);margin:0 0 8px}
+.estado-red.sin-red{color:var(--alerta);font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--papel);border-top:2px solid var(--raya);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:10}
+nav button{border:0;flex-direction:column;font-size:13px;padding:4px 0;gap:2px}nav span{font-size:22px}
+nav button[aria-pressed="true"]{background:var(--mango);color:#14275c}
+.resumen{background:var(--papel);border-left:4px solid var(--alerta);padding:12px 16px;margin:12px 0;border-radius:0 10px 10px 0}
+.resumen b{display:block;font-size:30px}
+.respaldo{background:var(--papel);border:2px solid var(--raya);border-radius:10px;padding:12px 14px;margin-top:12px}
+.respaldo p{margin:0 0 10px;font-size:15px;color:var(--suave)}
+.aviso{background:var(--papel);border-left:4px solid var(--ok);padding:10px 12px;border-radius:0 8px 8px 0;margin:8px 0}
+ul{list-style:none;margin:0;padding:0;background:var(--papel);border-radius:10px;overflow:hidden;border:1px solid var(--raya)}
+li{border-bottom:1px solid var(--raya);padding:12px}
+li:last-child{border-bottom:0}
+.fila{display:flex;justify-content:space-between;gap:10px}
+.acciones{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acciones>*{min-height:42px;font-size:15px}
+small{color:var(--suave)}.rojo{color:var(--alerta);font-weight:700}
+img{max-width:100%;margin-top:8px;border-radius:8px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>La Libreta de la Tienda</h1>
+    <button id="instalar" hidden>📲 Instalar app</button>
+  </header>
+  <p id="red" class="estado-red" hidden></p>
+  <div id="vista"><p><small>Cargando datos…</small></p></div>
+</main>
+<nav id="nav"></nav>
+<script>
+const dia=(n=0)=>{const d=new Date(Date.now()+n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const plata=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('es-CO');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=s=>Number(String(s).replace(/\D/g,''));
+const suma=(a,k)=>a.reduce((t,x)=>t+x[k],0);
+const base=()=>({fiados:[],facturas:[],gastos:[],pedido:[],vence:[],ventas:{},limite:100000});
+const ejemplo={...base(),demo:true,fiados:[{n:'Doña Marta (ejemplo)',t:'',s:128500,d:dia()}],facturas:[{p:'Panadería (ejemplo)',v:85000,d:dia(),vence:dia(3),pagada:false}],gastos:[{c:'Luz (ejemplo)',v:60000,d:dia()}],pedido:[{n:'Arroz, 2 bultos (ejemplo)'}],vence:[{n:'Yogur (ejemplo)',f:dia(2)}],ventas:{[dia()]:420000}};
+
+// Almacenamiento en IndexedDB (soporta cientos de fotos sin límite de 5 MB)
+const DB_NAME='libreta_tienda_db',STORE='estado',KEY='libreta';
+let idb=null;
+
+function abrirDB(){
+  return new Promise(resolve=>{
+    if(!('indexedDB' in window))return resolve(null);
+    const req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=()=>{
+      const d=req.result;
+      if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE);
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>resolve(null);
+  });
+}
+
+function leerIDB(){
+  return new Promise(resolve=>{
+    if(!idb)return resolve(null);
+    try{
+      const tx=idb.transaction(STORE,'readonly');
+      const req=tx.objectStore(STORE).get(KEY);
+      req.onsuccess=()=>resolve(req.result||null);
+      req.onerror=()=>resolve(null);
+    }catch(e){resolve(null)}
+  });
+}
+
+function escribirIDB(data){
+  return new Promise(resolve=>{
+    if(!idb)return resolve(false);
+    try{
+      const tx=idb.transaction(STORE,'readwrite');
+      tx.objectStore(STORE).put(data,KEY);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>resolve(false);
+    }catch(e){resolve(false)}
+  });
+}
+
+let db=ejemplo,vista='fiados',aviso='',seguro='',modoStorage='IndexedDB',fechaCierre=dia();
+
+async function cargar(){
+  idb=await abrirDB();
+  let g=await leerIDB();
+  if(!g){
+    // Migrar automáticamente si venía de localStorage
+    try{
+      const viejo=JSON.parse(localStorage.getItem('libreta'));
+      if(viejo){
+        g={...base(),...viejo};
+        if(idb)await escribirIDB(g);
+      }
+    }catch(e){}
+  }
+  if(!idb)modoStorage='localStorage (modo respaldo)';
+  if(g)db={...base(),...g};
+  pintar();
+}
+
+async function guardar(){
+  if(idb){
+    const ok=await escribirIDB(db);
+    if(ok)return true;
+  }
+  try{
+    localStorage.setItem('libreta',JSON.stringify(db));
+    return true;
+  }catch(e){
+    aviso='No se pudo guardar: el celular no tiene espacio disponible.';
+    return false;
+  }
+}
+
+const campo=(id,t,x='required')=>`<label for="${id}">${t}</label><input id="${id}" ${x}>`;
+const dinero='inputmode="numeric" required';
+const form=(c,b)=>`<form>${c}<button class="principal">${b}</button></form>`;
+const boton=(a,i,t)=>`<button data-a="${a}" data-i="${i}">${seguro===a+i?'Toca otra vez':t}</button>`;
+const item=(izq,der,extra='')=>`<li><div class="fila"><span>${izq}</span><strong>${der}</strong></div>${extra}</li>`;
+const lista=(h,v)=>`<ul>${h||`<li>${v}</li>`}</ul>`;
+const wa=(t,m,txt)=>{t=t.replace(/\D/g,'');if(t.length===10)t='57'+t;return `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${t}?text=${encodeURIComponent(m)}">${txt}</a>`};
+
+const vistas={
+fiados:['📒','Fiados',()=>`<div class="resumen">Le deben a la tienda<b>${plata(suma(db.fiados,'s'))}</b></div>`
++form(campo('n','Cliente')+campo('v','Cuánto fió',dinero)+campo('t','Celular (opcional)','inputmode="tel"'),'Guardar fiado')+'<h2>Quién debe</h2>'
++lista(db.fiados.map((f,i)=>item(`${esc(f.n)}<br><small>desde ${f.d}</small>${f.s>db.limite?'<br><span class="rojo">Pasó el límite de fiado</span>':''}`,plata(f.s),
+`<div class="acciones">${f.t?wa(f.t,`Hola ${f.n}, le recordamos su saldo de ${plata(f.s)} en la tienda. ¡Gracias!`,'Recordar'):''}<input id="a${i}" inputmode="numeric" placeholder="Abono" aria-label="Abono" style="width:100px">${boton('abono',i,'Abonar')}${boton('fiados',i,'Pagó todo')}</div>`)).join(''),'Nadie debe.')
++`<label for="lim">Límite de fiado por cliente</label><input id="lim" inputmode="numeric" value="${db.limite}">`],
+
+facturas:['🧾','Facturas',()=>`<div class="resumen">Debemos a proveedores<b>${plata(suma(db.facturas.filter(f=>f.pagada===false),'v'))}</b></div>`
++form(campo('p','Proveedor')+campo('v','Total',dinero)+campo('f','Vence el pago (si quedó debiendo)','type="date"')+campo('img','Foto de la factura','type="file" accept="image/*" capture="environment"'),'Guardar factura')
++'<h2>Guardadas</h2><input id="buscar" type="search" placeholder="Buscar proveedor o fecha" aria-label="Buscar factura">'
++lista(db.facturas.map((f,i)=>item(`${esc(f.p)}<br><small>${f.d}</small>${f.pagada===false?`<br><span class="rojo">Por pagar${f.vence?', vence '+f.vence:''}</span>`:''}`,plata(f.v),
+`${f.foto?`<details><summary>Ver foto</summary><img src="${f.foto}" alt="Factura"></details>`:''}<div class="acciones">${f.pagada===false?boton('pagar',i,'Ya la pagamos'):''}${boton('facturas',i,'Borrar')}</div>`)).reverse().join(''),'Aún no hay facturas.')],
+
+pedido:['🛒','Pedido',()=>form(campo('n','¿Qué se está acabando?'),'Agregar al pedido')+'<h2>Lista de pedido</h2>'
++lista(db.pedido.map((p,i)=>item(esc(p.n),'',`<div class="acciones">${boton('pedido',i,'Ya llegó')}</div>`)).join(''),'No falta nada.')
++(db.pedido.length?'<div class="acciones">'+wa('','Pedido:\n'+db.pedido.map(p=>'- '+p.n).join('\n'),'Enviar por WhatsApp')+'</div>':'')],
+
+vence:['⏰','Vencen',()=>form(campo('n','Producto')+campo('f','Fecha de vencimiento','type="date" required'),'Guardar producto')+'<h2>Por fecha</h2>'
++lista(db.vence.map((p,i)=>({...p,i})).sort((a,b)=>a.f.localeCompare(b.f)).map(p=>item(esc(p.n),p.f,`${p.f<=dia(3)?`<span class="rojo">${p.f<dia()?'Ya venció':'Vence pronto: sacarlo primero'}</span>`:''}<div class="acciones">${boton('vence',p.i,'Quitar')}</div>`)).join(''),'Anota pan, lácteos y lo que se daña.')],
+
+balance:['📊','Balance',()=>{const mes=dia().slice(0,7),del=a=>a.filter(x=>x.d.startsWith(mes));
+const dias=Object.entries(db.ventas).filter(([d])=>d.startsWith(mes)),diasOrd=[...dias].sort((a,b)=>b[0].localeCompare(a[0])),v=dias.reduce((t,[,x])=>t+x,0),c=suma(del(db.facturas),'v'),g=suma(del(db.gastos),'v'),mejor=[...dias].sort((a,b)=>b[1]-a[1])[0];
+const valFecha=db.ventas[fechaCierre]||'';
+return `<div class="resumen">Resultado aproximado del mes<b>${plata(v-c-g)}</b><small>Ventas menos facturas y gastos</small></div>`
++lista(item('Vendido',plata(v))+item('Facturas de mercancía',plata(c))+item('Gastos',plata(g))+item('Promedio por día anotado',plata(dias.length?Math.round(v/dias.length):0))+item('Mejor día',mejor?mejor[0]:'Sin datos')+item('Fiados pendientes',plata(suma(db.fiados,'s'))),'')
++'<h2>Cierre de ventas</h2>'+form(campo('fv','Fecha del cierre',`type="date" required value="${fechaCierre}"`)+campo('v',fechaCierre===dia()?'¿Cuánto vendieron hoy?':`Venta del ${fechaCierre}`,dinero+` value="${valFecha}"`),'Guardar cierre')
++(valFecha?`<div class="acciones">${boton('delventa',fechaCierre,'Borrar cierre de '+fechaCierre)}</div>`:'')
++'<h2>Cierres del mes</h2>'
++lista(diasOrd.map(([d,x])=>item(`${d}${d===dia()?' <small>(hoy)</small>':''}`,plata(x),`<div class="acciones"><button type="button" data-a="edventa" data-i="${d}">Editar</button>${boton('delventa',d,'Borrar')}</div>`)).join(''),'Aún no hay cierres anotados este mes.')
++'<h2>Anotar un gasto</h2>'+form(campo('c','Arriendo, luz, empleado…')+campo('g','Valor',dinero),'Guardar gasto')
++lista(db.gastos.map((x,i)=>item(`${esc(x.c)}<br><small>${x.d}</small>`,plata(x.v),`<div class="acciones">${boton('gastos',i,'Borrar')}</div>`)).reverse().join(''),'Sin gastos.')
++'<h2>Copia de seguridad</h2>'
++`<div class="respaldo"><p>Tus datos y fotos se guardan en este celular (${esc(modoStorage)}). Descarga una copia de vez en cuando y envíatela a tu propio WhatsApp o Drive para no perder nada si cambias de equipo.</p>`
++`<div class="acciones"><button type="button" data-a="exportar">⬇️ Descargar copia</button>`
++`<label class="btn" for="importar" style="margin:0">⬆️ Restaurar copia</label>`
++`<input id="importar" type="file" accept=".json,application/json" style="display:none"></div></div>`}]
+};
+
+const $=id=>document.getElementById(id),caja=$('vista');
+function pintar(){
+  $('nav').innerHTML=Object.entries(vistas).map(([k,[ic,t]])=>`<button data-v="${k}" aria-pressed="${k===vista}"><span>${ic}</span>${t}</button>`).join('');
+  caja.innerHTML=(db.demo?'<p><small>Datos de ejemplo. Se borran al guardar el primero real.</small></p>':'')+(aviso?`<p class="aviso" role="status"><strong>${esc(aviso)}</strong></p>`:'')+vistas[vista][2]();
+}
+
+function foto(file){
+  return new Promise(ok=>{
+    if(!file)return ok('');
+    const url=URL.createObjectURL(file);
+    const i=new Image();
+    i.onload=()=>{
+      const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');
+      c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
+      c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg',.6));
+    };
+    i.onerror=()=>{URL.revokeObjectURL(url);ok('')};
+    i.src=url;
+  });
+}
+
+function exportarCopia(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=`libreta-tienda-${dia()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  aviso='Copia descargada. Guárdala en WhatsApp o Drive.';
+  pintar();
+}
+
+$('nav').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b){vista=b.dataset.v;aviso=seguro='';pintar();scrollTo(0,0)}
+};
+
+caja.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=e.target,q=id=>f.querySelector('#'+id),val=id=>q(id)?q(id).value.trim():'';
+  const v=num(val('v')||val('g'));
+  if((q('v')||q('g'))&&!v){aviso='Escribe un valor mayor que cero.';return pintar()}
+  const imgFile=q('img')&&q('img').files?q('img').files[0]:null;
+  const img=imgFile?await foto(imgFile):'';
+  const antes=JSON.stringify(db);
+  if(db.demo)db=base();
+  if(vista==='fiados'){
+    const n=val('n'),t=val('t'),x=db.fiados.find(y=>y.n.toLowerCase()===n.toLowerCase());
+    if(x){x.s+=v;if(t)x.t=t}else db.fiados.push({n,t,s:v,d:dia()});
+  }
+  else if(vista==='facturas')db.facturas.push({p:val('p'),v,d:dia(),vence:val('f'),pagada:!val('f'),foto:img});
+  else if(vista==='pedido')db.pedido.push({n:val('n')});
+  else if(vista==='vence')db.vence.push({n:val('n'),f:val('f')});
+  else if(q('c'))db.gastos.push({c:val('c'),v,d:dia()});
+  else{const fv=val('fv')||dia();db.ventas[fv]=v;fechaCierre=fv;}
+  aviso='Guardado.';
+  if(!await guardar())db=JSON.parse(antes);
+  pintar();
+});
+
+caja.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');
+  if(!b)return;
+  const a=b.dataset.a;
+  if(a==='exportar')return exportarCopia();
+  const k=b.dataset.i;
+  if(a==='edventa'){
+    fechaCierre=k;aviso='';seguro='';pintar();
+    const el=$('v');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus();}
+    return;
+  }
+  if(a==='delventa'){
+    if(seguro!==a+k)seguro=a+k;
+    else{delete db.ventas[k];seguro='';aviso=`Cierre del ${k} eliminado.`;await guardar();}
+    return pintar();
+  }
+  const i=+k;
+  if(a==='abono'){
+    const f=db.fiados[i],x=num($('a'+i).value);
+    if(!x||x>f.s)aviso='El abono debe ser mayor que cero y no pasar la deuda.';
+    else{f.s-=x;if(!f.s)db.fiados.splice(i,1);aviso='Abono guardado.';await guardar()}
+    seguro='';
+  }
+  else if(seguro!==a+i)seguro=a+i;
+  else{
+    if(a==='pagar')db.facturas[i].pagada=true;else db[a].splice(i,1);
+    seguro='';aviso='Listo.';await guardar();
+  }
+  pintar();
+});
+
+caja.addEventListener('input',e=>{
+  if(e.target.id!=='buscar')return;
+  const t=e.target.value.toLowerCase();
+  e.target.nextElementSibling.querySelectorAll('li').forEach(li=>li.hidden=!li.textContent.toLowerCase().includes(t));
+});
+
+caja.addEventListener('change',async e=>{
+  if(e.target.id==='fv'){
+    fechaCierre=e.target.value||dia();
+    seguro='';
+    pintar();
+    return;
+  }
+  if(e.target.id==='lim'){
+    db.limite=num(e.target.value)||db.limite;
+    await guardar();
+    pintar();
+  }
+  if(e.target.id==='importar'){
+    const file=e.target.files&&e.target.files[0];
+    if(!file)return;
+    try{
+      const txt=await file.text();
+      const parsed=JSON.parse(txt);
+      if(!parsed||typeof parsed!=='object'||!Array.isArray(parsed.fiados)||!Array.isArray(parsed.facturas)){
+        throw new Error('Formato inválido');
+      }
+      db={...base(),...parsed,demo:false};
+      await guardar();
+      aviso='Copia restaurada correctamente.';
+    }catch(err){
+      aviso='Ese archivo no parece una copia válida de La Libreta.';
+    }
+    pintar();
+  }
+});
+
+// Indicador sencillo de conexión
+function actualizarRed(){
+  const el=$('red');
+  if(!navigator.onLine){
+    el.hidden=false;
+    el.className='estado-red sin-red';
+    el.textContent='Sin internet: tus cambios siguen guardándose en el celular.';
+  }else{
+    el.hidden=true;
+  }
+}
+window.addEventListener('online',actualizarRed);
+window.addEventListener('offline',actualizarRed);
+actualizarRed();
+
+// Botón "Instalar app" cuando el navegador lo permite
+let promptInstalacion=null;
+const btnInstalar=$('instalar');
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  promptInstalacion=e;
+  btnInstalar.hidden=false;
+});
+btnInstalar.addEventListener('click',async ()=>{
+  if(!promptInstalacion)return;
+  promptInstalacion.prompt();
+  await promptInstalacion.userChoice;
+  promptInstalacion=null;
+  btnInstalar.hidden=true;
+});
+window.addEventListener('appinstalled',()=>{btnInstalar.hidden=true});
+
+// Registrar Service Worker para uso sin internet
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+cargar();
+</script>
+</body>
+</html>

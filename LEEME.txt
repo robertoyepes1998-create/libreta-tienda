@@ -1,0 +1,36 @@
+LA LIBRETA DE LA TIENDA — VERSIÓN PWA
+======================================
+
+Archivos incluidos:
+- index.html             (App completa con IndexedDB, respaldo y modo offline)
+- manifest.json          (Configuración de app instalable)
+- sw.js                  (Service Worker para funcionar sin internet)
+- icon-192.png           (Ícono para celular)
+- icon-512.png           (Ícono grande)
+- icon-maskable-512.png  (Ícono adaptable Android)
+- apple-touch-icon.png   (Ícono para iPhone/iPad)
+
+QUÉ CAMBIÓ FRENTE AL HTML ANTERIOR
+1. Fotos y datos en IndexedDB: ya no te chocas con el límite de 5 MB de localStorage.
+2. Migración automática: si ya tenías datos en localStorage, los pasa solos a IndexedDB.
+3. Copia de seguridad: en la pestaña "Balance" puedes descargar un archivo .json
+   (envíatelo a tu propio WhatsApp o Google Drive) y restaurarlo cuando quieras.
+4. Instalable y offline: funciona sin internet después de abrirla una vez.
+5. Botón "Instalar app": aparece arriba en Android/Chrome cuando el sitio está en HTTPS.
+
+CÓMO PUBLICARLA GRATIS EN 2 MINUTOS
+Opción más fácil (Netlify Drop):
+1. Entra a https://app.netlify.com/drop
+2. Arrastra la carpeta "libreta-tienda-pwa" (descomprimida).
+3. Te dará un enlace https://... listo para compartirle al tendero.
+
+Otras opciones gratis con HTTPS:
+- Cloudflare Pages (pages.cloudflare.com)
+- Vercel (vercel.com)
+- GitHub Pages
+
+CÓMO INSTALARLA EN EL CELULAR DEL TENDERO
+- Android (Chrome): abrir el enlace https -> tocar "Instalar app" arriba
+  (o menú ⋮ -> "Instalar aplicación" / "Agregar a la pantalla principal").
+- iPhone (Safari): abrir el enlace https -> botón Compartir ->
+  "Agregar a inicio".
